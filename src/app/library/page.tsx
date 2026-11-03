@@ -96,7 +96,14 @@ function LibraryContent() {
   };
 
   useEffect(() => {
-    loadLibraryData();
+    let isSubscribed = true;
+    (async () => {
+      await loadLibraryData();
+      if (!isSubscribed) return;
+    })();
+    return () => {
+      isSubscribed = false;
+    };
   }, []);
 
   const handleRemoveFavorite = async (fav: FavoriteBook) => {

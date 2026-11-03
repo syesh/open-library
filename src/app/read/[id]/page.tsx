@@ -67,43 +67,56 @@ export default function ReaderPage() {
   const [showFinishedPrompt, setShowFinishedPrompt] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
   const [promptDismissed, setPromptDismissed] = useState(false);
+  const isFinishedRef = useRef(isFinished);
+  const promptDismissedRef = useRef(promptDismissed);
+
+  useEffect(() => {
+    isFinishedRef.current = isFinished;
+  }, [isFinished]);
 
   // Settings with strict typography boundaries
-  const [settings, setSettings] = useState<ReaderSettings>({
-    theme: "light",
-    fontFamily: "serif",
-    fontSize: 18,
-    flowMode: "scrolled",
+  const [settings, setSettings] = useState<ReaderSettings>(() => {
+    const loadedSettings = getStoredSettings();
+    if (typeof window !== "undefined") {
+      const savedFlowPref = localStorage.getItem("openread_reader_flow_pref") as ReaderFlowMode | null;
+      if (savedFlowPref && (savedFlowPref === "scrolled" || savedFlowPref === "paginated")) {
+        loadedSettings.flowMode = savedFlowPref;
+      }
+    }
+    return loadedSettings;
   });
+
+  const settingsRef = useRef(settings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   // Check auth user & initial settings (Always prompts for reading experience on visit)
   useEffect(() => {
-    const loadedSettings = getStoredSettings();
-
-    // Check if user has already saved a reading mode preference
-    let savedFlowPref: ReaderFlowMode | null = null;
-    if (typeof window !== "undefined") {
-      savedFlowPref = localStorage.getItem("openread_reader_flow_pref") as ReaderFlowMode | null;
-    }
-
-    if (savedFlowPref && (savedFlowPref === "scrolled" || savedFlowPref === "paginated")) {
-      loadedSettings.flowMode = savedFlowPref;
-    }
-
-    setSettings(loadedSettings);
-    setShowModeSelector(true);
-    setInitialModeChosen(false);
+    let isMounted = true;
+    Promise.resolve().then(() => {
+      if (isMounted) {
+        setShowModeSelector(true);
+        setInitialModeChosen(false);
+      }
+    });
 
     getCurrentUser().then((user) => {
-      setIsGuest(!user);
+      if (isMounted) setIsGuest(!user);
     });
 
     if (bookId) {
-      checkIsFavorite(bookId).then(setIsFav);
+      checkIsFavorite(bookId).then((fav) => {
+        if (isMounted) setIsFav(fav);
+      });
       getBookProgress(bookId).then((prog) => {
-        if (prog?.finished) setIsFinished(true);
+        if (isMounted && prog?.finished) setIsFinished(true);
       });
     }
+
+    return () => {
+      isMounted = false;
+    };
   }, [bookId]);
 
   // Fetch book metadata
@@ -273,7 +286,7 @@ export default function ReaderPage() {
           doc.head.appendChild(style);
         });
 
-        applyRenditionStyles(rendition, settings);
+        applyRenditionStyles(rendition, settingsRef.current);
 
         // Restore saved progress (if logged in)
         const saved = await getBookProgress(bookId);
@@ -323,7 +336,7 @@ export default function ReaderPage() {
             saveBookProgress(bookId, cfi, pct);
 
             // Check if user reached end (>= 90%) and hasn't answered finished prompt yet
-            if (pct >= 90 && !isFinished && !promptDismissed) {
+            if (pct >= 90 && !isFinishedRef.current && !promptDismissedRef.current) {
               setShowFinishedPrompt(true);
             }
 

@@ -23,10 +23,16 @@ export default function Header() {
   const [authLoading, setAuthLoading] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    getCurrentUser().then((usr) => {
-      setUserEmail(usr?.email || null);
+    let isMounted = true;
+    Promise.resolve().then(() => {
+      if (isMounted) setMounted(true);
     });
+    getCurrentUser().then((usr) => {
+      if (isMounted) setUserEmail(usr?.email || null);
+    });
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Handle debounced search

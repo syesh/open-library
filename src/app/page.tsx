@@ -155,8 +155,15 @@ function CatalogContent() {
   );
 
   useEffect(() => {
-    fetchBooks(page, false);
-    fetchBooks(page + 1, true);
+    let isSubscribed = true;
+    (async () => {
+      await fetchBooks(page, false);
+      if (!isSubscribed) return;
+      await fetchBooks(page + 1, true);
+    })();
+    return () => {
+      isSubscribed = false;
+    };
   }, [fetchBooks, page]);
 
   const handleCategorySelect = (cat: typeof CATEGORIES[number]) => {

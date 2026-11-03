@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS public.reading_progress (
     book_id INT NOT NULL,
     cfi_location TEXT NOT NULL,
     progress_percent NUMERIC(5,2) NOT NULL DEFAULT 0.00,
+    finished BOOLEAN NOT NULL DEFAULT false,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE(user_id, book_id)
 );
