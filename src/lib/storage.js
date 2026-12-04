@@ -1,0 +1,285 @@
+export const LOCAL_STORAGE_KEY = "openread_guest_data_v2";
+export const DEFAULT_READER_SETTINGS = {
+    theme: "light",
+    fontFamily: "serif",
+    fontSize: 18,
+    lineHeight: 1.8,
+    flowMode: "scrolled",
+    hasChosenFlowMode: true,
+};
+function sanitizeSettings(raw) {
+    const validThemes = ["light", "sepia", "dark"];
+    const validFonts = ["serif", "sans", "mono"];
+    const validFlows = ["scrolled", "paginated"];
+    const theme = raw?.theme && validThemes.includes(raw.theme)
+        ? raw.theme
+        : DEFAULT_READER_SETTINGS.theme;
+    const fontFamily = raw?.fontFamily && validFonts.includes(raw.fontFamily)
+        ? raw.fontFamily
+        : DEFAULT_READER_SETTINGS.fontFamily;
+    const flowMode = raw?.flowMode && validFlows.includes(raw.flowMode)
+        ? raw.flowMode
+        : DEFAULT_READER_SETTINGS.flowMode;
+    const fontSize = typeof raw?.fontSize === "number" && Number.isFinite(raw.fontSize)
+        ? Math.min(24, Math.max(14, Math.round(raw.fontSize)))
+        : DEFAULT_READER_SETTINGS.fontSize;
+    const lineHeight = typeof raw?.lineHeight === "number" && Number.isFinite(raw.lineHeight)
+        ? Math.min(2.2, Math.max(1.4, Math.round(raw.lineHeight * 10) / 10))
+        : DEFAULT_READER_SETTINGS.lineHeight;
+    return {
+        theme,
+        fontFamily,
+        fontSize,
+        lineHeight,
+        flowMode,
+        hasChosenFlowMode: true,
+    };
+}
+function getLocalData() {
+    if (typeof window === "undefined") {
+        return { favorites: [], settings: DEFAULT_READER_SETTINGS };
+    }
+    try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw)
+            return { favorites: [], settings: DEFAULT_READER_SETTINGS };
+        const parsed = JSON.parse(raw);
+        const favorites = Array.isArray(parsed.favorites) ? parsed.favorites : [];
+        return {
+            favorites,
+            settings: sanitizeSettings(parsed.settings),
+        };
+    }
+    catch {
+        return { favorites: [], settings: DEFAULT_READER_SETTINGS };
+    }
+}
+function saveLocalData(data) {
+    if (typeof window === "undefined")
+        return;
+    try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
+    }
+    catch (e) {
+        console.warn("Failed to save to localStorage:", e);
+    }
+}
+// --- AUTH (Server-backed HttpOnly Cookie Session) ---
+export async function getCurrentUser() {
+    try {
+        const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+        if (!res.ok)
+            return null;
+        const data = (await res.json());
+        return data.user ?? null;
+    }
+    catch {
+        return null;
+    }
+}
+export async function loginWithPassword(username, password) {
+    try {
+        const res = await fetch("/api/auth/login", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password }),
+        });
+        const data = (await res.json());
+        if (!res.ok || !data.user) {
+            return {
+                success: false,
+                message: data.error || "Invalid username or password.",
+            };
+        }
+        return {
+            success: true,
+            user: data.user,
+            message: data.message || `Signed in as ${data.user.username}.`,
+        };
+    }
+    catch {
+        return {
+            success: false,
+            message: "Unable to connect to authentication service.",
+        };
+    }
+}
+export async function registerWithPassword(username, password) {
+    try {
+        const res = await fetch("/api/auth/register", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password }),
+        });
+        const data = (await res.json());
+        if (!res.ok || !data.user) {
+            return {
+                success: false,
+                message: data.error || "Could not create account.",
+            };
+        }
+        return {
+            success: true,
+            user: data.user,
+            message: data.message || `Account created for ${data.user.username}.`,
+        };
+    }
+    catch {
+        return {
+            success: false,
+            message: "Unable to connect to authentication service.",
+        };
+    }
+}
+export async function signOutUser() {
+    try {
+        await fetch("/api/auth/logout", {
+            method: "POST",
+            credentials: "same-origin",
+        });
+    }
+    catch {
+        // ignore network errors on logout
+    }
+}
+// --- FAVORITES (Per-User when signed in, Guest fallback otherwise) ---
+function getUserFavoritesKey(userId) {
+    return `openread_favorites_${userId}`;
+}
+function readUserFavorites(userId) {
+    if (typeof window === "undefined")
+        return [];
+    try {
+        const raw = localStorage.getItem(getUserFavoritesKey(userId));
+        if (!raw)
+            return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    }
+    catch {
+        return [];
+    }
+}
+function writeUserFavorites(userId, favorites) {
+    if (typeof window === "undefined")
+        return;
+    try {
+        localStorage.setItem(getUserFavoritesKey(userId), JSON.stringify(favorites));
+    }
+    catch (e) {
+        console.warn("Failed to save user favorites:", e);
+    }
+}
+export async function getFavorites(user) {
+    if (user) {
+        return readUserFavorites(user.id);
+    }
+    return getLocalData().favorites;
+}
+export async function addFavoriteRecord(user, book) {
+    const record = {
+        ...book,
+        created_at: new Date().toISOString(),
+    };
+    if (user) {
+        const existing = readUserFavorites(user.id);
+        if (!existing.some((f) => f.book_id === book.book_id)) {
+            writeUserFavorites(user.id, [record, ...existing]);
+        }
+        return record;
+    }
+    const current = getLocalData();
+    if (!current.favorites.some((f) => f.book_id === book.book_id)) {
+        current.favorites.unshift(record);
+        saveLocalData(current);
+    }
+    return record;
+}
+export async function removeFavoriteRecord(user, bookId) {
+    if (user) {
+        const existing = readUserFavorites(user.id);
+        writeUserFavorites(user.id, existing.filter((f) => f.book_id !== bookId));
+        return;
+    }
+    const current = getLocalData();
+    current.favorites = current.favorites.filter((f) => f.book_id !== bookId);
+    saveLocalData(current);
+}
+// --- READING PROGRESS (Per-user when signed in, browser-local for guests) ---
+function getProgressStorageKey(user) {
+    return user ? `openread_progress_${user.id}` : "openread_progress_guest";
+}
+function readLocalProgressMap(user) {
+    if (typeof window === "undefined")
+        return {};
+    try {
+        const raw = localStorage.getItem(getProgressStorageKey(user));
+        if (!raw)
+            return {};
+        const parsed = JSON.parse(raw);
+        const map = {};
+        for (const [key, value] of Object.entries(parsed)) {
+            const numKey = Number(key);
+            if (Number.isInteger(numKey) && value && typeof value === "object") {
+                map[numKey] = value;
+            }
+        }
+        return map;
+    }
+    catch {
+        return {};
+    }
+}
+export async function getAllProgress(user) {
+    return readLocalProgressMap(user);
+}
+export async function saveBookProgress(user, bookId, cfiLocation, progressPercent, finished, existingProgress) {
+    const ownerId = user?.id ?? "guest";
+    const clampedPercent = Math.min(100, Math.max(0, Math.round(progressPercent * 10) / 10));
+    const resolvedFinished = finished !== undefined ? finished : Boolean(existingProgress?.finished);
+    const record = {
+        id: `${ownerId}_${bookId}`,
+        user_id: ownerId,
+        book_id: bookId,
+        cfi_location: cfiLocation,
+        progress_percent: clampedPercent,
+        finished: resolvedFinished,
+        updated_at: new Date().toISOString(),
+    };
+    if (typeof window !== "undefined") {
+        try {
+            const map = readLocalProgressMap(user);
+            map[bookId] = record;
+            localStorage.setItem(getProgressStorageKey(user), JSON.stringify(map));
+        }
+        catch (e) {
+            console.warn("Failed to save reading progress:", e);
+        }
+    }
+    return record;
+}
+export async function clearBookProgress(user, bookId) {
+    if (typeof window === "undefined")
+        return;
+    try {
+        const map = readLocalProgressMap(user);
+        delete map[bookId];
+        localStorage.setItem(getProgressStorageKey(user), JSON.stringify(map));
+    }
+    catch (e) {
+        console.warn("Failed to remove reading progress:", e);
+    }
+}
+// --- READER SETTINGS ---
+export function getStoredSettings() {
+    return getLocalData().settings;
+}
+export function saveStoredSettings(settings) {
+    const sanitized = sanitizeSettings(settings);
+    const current = getLocalData();
+    current.settings = sanitized;
+    saveLocalData(current);
+    return sanitized;
+}

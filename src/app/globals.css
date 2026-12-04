@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: var(--font-merriweather), Georgia, serif;
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), monospace;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 
-  /* Custom Color Tokens from DESIGN.md */
+  /* Custom Color Tokens */
   --color-paper: #faf9f6;
   --color-paper-dim: #dbdad7;
   --color-paper-container: #efeeeb;
@@ -13,7 +13,7 @@
   --color-paper-card: #ffffff;
   --color-ink: #1a1c1a;
   --color-ink-muted: #44474c;
-  
+
   --color-primary-scholarly: #041627;
   --color-primary-container: #1a2b3c;
   --color-secondary-blue: #40627d;
@@ -35,7 +35,19 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Native modal dialog top-layer & scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(4, 22, 39, 0.55);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 /* Custom Scrollbars */
