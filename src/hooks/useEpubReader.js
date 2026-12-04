@@ -108,7 +108,7 @@ export function useEpubReader({ bookId, viewerRef, settings, initialCfi, isFinis
             return;
         const controller = new AbortController();
         fetch(`/api/catalog?id=${bookId}`, { signal: controller.signal })
-            .then((res) => (res.ok ? res.json() : null))
+            .then((res) => (res.ok ? res.json() : fetch(`https://gutendex.com/books/${bookId}`, { signal: controller.signal }).then((r) => (r.ok ? r.json() : null))))
             .then((data) => {
             if (data)
                 setBookMeta(data);

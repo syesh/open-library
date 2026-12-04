@@ -39,8 +39,11 @@ export async function fetchGutendexCatalog(options) {
         return cached;
     const res = await fetch(url, {
         next: { revalidate: 3600 },
-        signal: AbortSignal.timeout(12_000),
-        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+            Accept: "application/json",
+            "User-Agent": "Mozilla/5.0 (compatible; OpenRead/1.0)",
+        },
     });
     if (!res.ok) {
         throw new Error(`Gutendex catalog error (HTTP ${res.status})`);
@@ -57,7 +60,10 @@ export async function fetchGutendexBook(bookId) {
     const res = await fetch(url, {
         next: { revalidate: 3600 },
         signal: AbortSignal.timeout(10_000),
-        headers: { Accept: "application/json" },
+        headers: {
+            Accept: "application/json",
+            "User-Agent": "Mozilla/5.0 (compatible; OpenRead/1.0)",
+        },
     });
     if (!res.ok) {
         throw new Error(`Book #${bookId} not found (HTTP ${res.status})`);

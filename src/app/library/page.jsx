@@ -28,9 +28,15 @@ function LibraryContent() {
             signal: controller.signal,
         })
             .then((res) => {
-            if (!res.ok)
-                throw new Error(`HTTP ${res.status}`);
-            return res.json();
+            if (res.ok)
+                return res.json();
+            return fetch(`https://gutendex.com/books/?ids=${encodeURIComponent(progressIdsKey)}`, {
+                signal: controller.signal,
+            }).then((r) => {
+                if (!r.ok)
+                    throw new Error(`HTTP ${r.status}`);
+                return r.json();
+            });
         })
             .then((data) => {
             const nextMap = {};

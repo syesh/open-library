@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { fetchGutendexBook, fetchGutendexCatalog, } from "@/lib/server/gutendex";
+import { fetchGutendexBook, fetchGutendexCatalog } from "@/lib/server/gutendex";
 import { isValidBookId } from "@/lib/bookUtils";
+
+export const maxDuration = 20;
 const CACHE_HEADERS = {
     "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
 };
