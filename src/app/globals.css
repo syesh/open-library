@@ -5,35 +5,41 @@
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 
-  /* Custom Color Tokens */
-  --color-paper: #faf9f6;
-  --color-paper-dim: #dbdad7;
-  --color-paper-container: #efeeeb;
-  --color-paper-container-low: #f4f3f1;
+  /* Warm Editorial Literary Palette */
+  --color-paper: #faf7f2;
+  --color-paper-dim: #e5dfd5;
+  --color-paper-container: #f1ece3;
+  --color-paper-container-low: #f6f2eb;
   --color-paper-card: #ffffff;
-  --color-ink: #1a1c1a;
-  --color-ink-muted: #44474c;
+  --color-ink: #161a23;
+  --color-ink-muted: #525968;
 
-  --color-primary-scholarly: #041627;
-  --color-primary-container: #1a2b3c;
-  --color-secondary-blue: #40627d;
-  --color-outline-soft: #74777d;
-  --color-outline-variant: #c4c6cd;
+  --color-primary-scholarly: #0f1f33;
+  --color-primary-container: #1b314b;
+  --color-accent-gold: #c68b3e;
+  --color-secondary-blue: #2f5d84;
+  --color-outline-soft: #9aa0ad;
+  --color-outline-variant: #e2dbd0;
 
   /* Reader Theme Tokens */
   --color-sepia-bg: #f4ecd8;
   --color-sepia-text: #5b4636;
-  --color-dark-bg: #121212;
-  --color-dark-text: #e0e0e0;
+  --color-dark-bg: #141619;
+  --color-dark-text: #e4e6eb;
 }
 
 :root {
-  --background: #faf9f6;
-  --foreground: #1a1c1a;
+  --background: #faf7f2;
+  --foreground: #161a23;
 }
 
 body {
   background-color: var(--background);
+  background-image: radial-gradient(
+    ellipse 80% 45% at 50% -10%,
+    rgba(198, 139, 62, 0.09),
+    transparent 70%
+  );
   color: var(--foreground);
   font-family: var(--font-sans);
 }
@@ -44,8 +50,8 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(4, 22, 39, 0.55);
-  backdrop-filter: blur(4px);
+  background: rgba(10, 20, 34, 0.6);
+  backdrop-filter: blur(6px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -59,9 +65,9 @@ dialog::backdrop {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #c4c6cd;
+  background: #cfc7ba;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #74777d;
+  background: #9c9282;
 }

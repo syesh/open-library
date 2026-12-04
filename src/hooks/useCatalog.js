@@ -33,20 +33,10 @@ function buildDirectGutendexUrl(page, search, topic) {
 }
 
 async function fetchCatalogWithFallback(page, search, topic, signal) {
-  const apiUrl = buildCatalogUrl(page, search, topic);
   const directUrl = buildDirectGutendexUrl(page, search, topic);
+  const apiUrl = buildCatalogUrl(page, search, topic);
 
-  // 1. Try server-cached /api/catalog first
-  try {
-    const res = await fetch(apiUrl, { signal });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") throw err;
-  }
-
-  // 2. Fallback: fetch Gutendex directly from the browser (bypasses Vercel/AWS IP throttling)
+  // 1. Try direct Gutendex from visitor's browser first (works reliably on Vercel without AWS IP blocks)
   try {
     const directRes = await fetch(directUrl, { signal });
     if (directRes.ok) {
@@ -56,12 +46,18 @@ async function fetchCatalogWithFallback(page, search, topic, signal) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
   }
 
-  // 3. Final fallback: curated classics so the app never shows a dead error screen
-  if (page === 1) {
-    return queryFallbackCatalog({ search, topic });
+  // 2. Fallback to our server-cached /api/catalog endpoint
+  try {
+    const res = await fetch(apiUrl, { signal });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
   }
 
-  throw new Error("Unable to reach the book catalog right now. Please try again.");
+  // 3. Final fallback: curated public-domain classics so the UI never breaks
+  return queryFallbackCatalog({ search, topic });
 }
 
 export function useCatalog(page, search, topic, initialData) {
@@ -127,14 +123,8 @@ export function useCatalog(page, search, topic, initialData) {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
-        setFetchState({
-          url,
-          data: null,
-          error:
-            err instanceof Error
-              ? err.message
-              : "Error loading public domain catalog.",
-        });
+        const fallback = queryFallbackCatalog({ search, topic });
+        setFetchState({ url, data: fallback, error: null });
       });
 
     return () => {
